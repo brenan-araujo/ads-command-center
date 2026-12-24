@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <script>
+    (function() {
+      const theme = localStorage.getItem('mkt-theme') || 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ads Command Center — Demo</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230120F8'/><path d='M8 22l5-7 4 4 7-9' stroke='%23F97316' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="ambient"></div>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <div class="brand-logo" style="display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;background:#0120F8;">
+          <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="#F97316" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 23l7-8 5 5 10-12"/></svg>
+        </div>
+        <div class="brand-divider"></div>
+        <div class="brand-text">
+          <div class="brand-name">Ads Command Center</div>
+          <div class="brand-sub">Demo Mode</div>
+        </div>
+      </div>
+      
+      <div class="client-selector" style="margin-left: 20px;">
+        <select id="client-select" class="client-dropdown">
+          <option value="default">Cliente Atual (Default)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="period-tabs" id="period-tabs">
+        <button data-preset="today">Hoje</button>
+        <button data-preset="yesterday">Ontem</button>
+        <button data-preset="7d" class="active">7 dias</button>
+        <button data-preset="15d">15 dias</button>
+        <button data-preset="30d">30 dias</button>
+        <button data-preset="custom" id="btn-custom">Personalizado</button>
+      </div>
+      <div class="custom-range" id="custom-range" hidden>
+        <input type="date" id="range-start" />
+        <span>—</span>
+        <input type="date" id="range-end" />
+        <button id="apply-range" class="ghost">Aplicar</button>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="api-status-indicators" id="api-status-indicators">
+        <span class="status-indicator checking" id="status-google" title="Google Ads: Verificando..."></span>
+        <span class="status-indicator checking" id="status-meta" title="Meta Ads: Verificando..."></span>
+      </div>
+      <div class="last-sync" id="last-sync">Sincronizando…</div>
+      <button id="theme-toggle-btn" class="ghost" title="Alternar tema" style="padding: 9px 12px;">
+        <i class="fas fa-sun" id="theme-icon-light" style="display:none;"></i>
+        <i class="fas fa-moon" id="theme-icon-dark"></i>
+      </button>
+      <button id="refresh-btn" class="ghost" title="Forçar atualização">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>
+        </svg>
+        Atualizar
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero: health + summary sentence -->
+    <section class="hero">
+      <div class="hero-score">
+        <div class="score-ring" id="score-ring">
+          <svg viewBox="0 0 120 120" width="160" height="160">
+            <circle cx="60" cy="60" r="52" stroke="var(--score-ring-track)" stroke-width="10" fill="none"/>
+            <circle id="score-progress" cx="60" cy="60" r="52" stroke="url(#scoreGradient)" stroke-width="10" fill="none"
+                    stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"
+                    transform="rotate(-90 60 60)"/>
+            <defs>
+              <linearGradient id="scoreGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="var(--accent)"/>
+                <stop offset="100%" stop-color="var(--accent-2)"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="score-content">
+            <div class="score-value" id="score-value">—</div>
+            <div class="score-label" id="score-label">saúde</div>
+          </div>
+        </div>
+        <div class="score-meta">
+          <div class="kicker">SCORE DE SAÚDE</div>
+          <div class="score-status" id="score-status">Calculando…</div>
+          <div class="score-breakdown" id="score-breakdown"></div>
+        </div>
+      </div>
+
+      <div class="hero-summary">
+        <div class="kicker">RESUMO DO PERÍODO</div>
+        <p class="summary-text" id="summary-sentence">Carregando dados das plataformas…</p>
+        <div class="alerts" id="alerts"></div>
+      </div>
+    </section>
+
+    <!-- KPI Grid -->
+    <section class="kpi-grid">
+      <div class="kpi-card" data-metric="cost">
+        <div class="kpi-head">
+          <div class="kpi-label">Investimento</div>
+          <div class="kpi-delta" id="delta-cost"></div>
+        </div>
+        <div class="kpi-value" id="kpi-cost" data-format="money">—</div>
+        <div class="kpi-spark" id="spark-cost"></div>
+      </div>
+      <div class="kpi-card" data-metric="leads">
+        <div class="kpi-head">
+          <div class="kpi-label">Leads</div>
+          <div class="kpi-delta" id="delta-leads"></div>
+        </div>
+        <div class="kpi-value" id="kpi-leads" data-format="int">—</div>
+        <div class="kpi-spark" id="spark-leads"></div>
+      </div>
+      <div class="kpi-card" data-metric="cpl">
+        <div class="kpi-head">
+          <div class="kpi-label">CPL médio</div>
+          <div class="kpi-delta" id="delta-cpl"></div>
+        </div>
+        <div class="kpi-value" id="kpi-cpl" data-format="money">—</div>
+        <div class="kpi-spark" id="spark-cpl"></div>
+      </div>
+      <div class="kpi-card" data-metric="ctr">
+        <div class="kpi-head">
+          <div class="kpi-label">CTR</div>
+          <div class="kpi-delta" id="delta-ctr"></div>
+        </div>
+        <div class="kpi-value" id="kpi-ctr" data-format="percent">—</div>
+        <div class="kpi-spark" id="spark-ctr"></div>
+      </div>
+      <div class="kpi-card" data-metric="clicks">
+        <div class="kpi-head">
+          <div class="kpi-label">Cliques</div>
+          <div class="kpi-delta" id="delta-clicks"></div>
+        </div>
+        <div class="kpi-value" id="kpi-clicks" data-format="int">—</div>
+      </div>
+      <div class="kpi-card" data-metric="impressions">
+        <div class="kpi-head">
+          <div class="kpi-label">Impressões</div>
+          <div class="kpi-delta" id="delta-impressions"></div>
+        </div>
+        <div class="kpi-value" id="kpi-impressions" data-format="int">—</div>
+      </div>
+    </section>
+
+    <!-- Funil + Comparativo de canais -->
+    <section class="grid-2">
+      <div class="card card-funnel">
+        <div class="card-head">
+          <h3>Funil de Conversão</h3>
+          <span class="card-sub">Mídia → Vendas</span>
+        </div>
+        <div class="funnel" id="funnel"></div>
+      </div>
+
+      <div class="card card-channels">
+        <div class="card-head">
+          <h3>Google Ads × Meta Ads</h3>
+          <span class="card-sub" id="channels-sub">Performance no período</span>
+        </div>
+        <div class="channels-compare" id="channels-compare"></div>
+        <div class="channels-chart">
+          <canvas id="channels-canvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Público / Audiência (Meta) -->
+    <section class="card audience-card">
+      <div class="card-head row-flex">
+        <div>
+          <h3>Público</h3>
+          <span class="card-sub">Distribuição do investimento Meta Ads por perfil</span>
+        </div>
+        <span class="card-tag" id="audience-status">Meta Ads</span>
+      </div>
+      <div class="audience-grid">
+        <div class="audience-block">
+          <div class="audience-block-title">Idade</div>
+          <div class="audience-bars" id="audience-age"></div>
+        </div>
+        <div class="audience-block">
+          <div class="audience-block-title">Gênero</div>
+          <div class="audience-donut-wrap">
+            <div class="donut-canvas"><canvas id="donut-gender"></canvas></div>
+            <div class="audience-legend" id="legend-gender"></div>
+          </div>
+        </div>
+        <div class="audience-block">
+          <div class="audience-block-title">Plataforma</div>
+          <div class="audience-donut-wrap">
+            <div class="donut-canvas"><canvas id="donut-platform"></canvas></div>
+            <div class="audience-legend" id="legend-platform"></div>
+          </div>
+        </div>
+        <div class="audience-block">
+          <div class="audience-block-title">Dispositivo</div>
+          <div class="audience-donut-wrap">
+            <div class="donut-canvas"><canvas id="donut-device"></canvas></div>
+            <div class="audience-legend" id="legend-device"></div>
+          </div>
+        </div>
+        <div class="audience-block audience-block-wide">
+          <div class="audience-block-title">Top regiões</div>
+          <div class="audience-bars" id="audience-region"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Insights automáticos -->
+    <section class="card insights-card">
+      <div class="card-head">
+        <h3>O que está acontecendo</h3>
+        <span class="card-sub">Insights gerados automaticamente</span>
+      </div>
+      <div class="insights-grid" id="insights-grid"></div>
+    </section>
+
+    <!-- Tabela de campanhas -->
+    <section class="card table-card">
+      <div class="card-head row-flex">
+        <div>
+          <h3>Campanhas ativas</h3>
+          <span class="card-sub">Ordene clicando nos cabeçalhos</span>
+        </div>
+        <div class="filters">
+          <input id="filter-search" placeholder="Buscar campanha…" />
+          <select id="filter-platform">
+            <option value="all">Todas plataformas</option>
+            <option value="google">Google Ads</option>
+            <option value="meta">Meta Ads</option>
+          </select>
+          <select id="filter-status">
+            <option value="all">Qualquer status</option>
+            <option value="ENABLED">Ativa</option>
+            <option value="PAUSED">Pausada</option>
+            <option value="REMOVED">Removida</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="campaigns-table">
+          <thead>
+            <tr>
+              <th data-sort="name">Campanha</th>
+              <th data-sort="platform">Plataforma</th>
+              <th data-sort="status">Status</th>
+              <th data-sort="cost" class="num">Investido</th>
+              <th data-sort="conversions" class="num">Leads</th>
+              <th data-sort="cpl" class="num">CPL</th>
+              <th data-sort="ctr" class="num">CTR</th>
+              <th data-sort="frequency" class="num">Freq.</th>
+              <th data-sort="impressions" class="num">Imp.</th>
+            </tr>
+          </thead>
+          <tbody id="campaigns-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Fundo de funil (manual) -->
+    <section class="card funnel-records-card">
+      <div class="card-head row-flex">
+        <div>
+          <h3>Fundo do funil</h3>
+          <span class="card-sub">Registre contatos, reuniões e vendas para calcular ROAS real</span>
+        </div>
+        <button class="primary" id="open-record-modal">+ Novo registro</button>
+      </div>
+      <div class="records-toolbar">
+        <input id="records-search" placeholder="Buscar por nome ou observação…" />
+        <select id="records-source">
+          <option value="">Qualquer origem</option>
+          <option value="google">Google Ads</option>
+          <option value="meta">Meta Ads</option>
+          <option value="organico">Orgânico</option>
+          <option value="indicacao">Indicação</option>
+          <option value="outro">Outro</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table id="records-table">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Lead</th>
+              <th>Origem</th>
+              <th>Contato</th>
+              <th>Reunião</th>
+              <th>Venda</th>
+              <th class="num">Valor</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="records-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal -->
+  <div class="modal" id="record-modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-title">Novo registro</h3>
+        <button class="icon" data-close>&times;</button>
+      </div>
+      <form id="record-form" class="modal-body">
+        <input type="hidden" id="rec-id" />
+        <div class="form-row">
+          <label>Data
+            <input type="date" id="rec-date" required />
+          </label>
+          <label>Origem
+            <select id="rec-source" required>
+              <option value="google">Google Ads</option>
+              <option value="meta">Meta Ads</option>
+              <option value="organico">Orgânico</option>
+              <option value="indicacao">Indicação</option>
+              <option value="outro">Outro</option>
+            </select>
+          </label>
+        </div>
+        <label>Nome do lead
+          <input type="text" id="rec-name" placeholder="Ex: Empresa X — João" />
+        </label>
+        <div class="form-row toggles">
+          <label class="toggle">
+            <input type="checkbox" id="rec-contact" />
+            <span>Contato feito</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="rec-meeting" />
+            <span>Reunião agendada</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="rec-sale" />
+            <span>Venda fechada</span>
+          </label>
+        </div>
+        <label>Valor da venda (R$)
+          <input type="number" id="rec-value" step="0.01" min="0" placeholder="0,00" />
+        </label>
+        <label>Observações
+          <textarea id="rec-notes" rows="3" placeholder="Detalhes do lead, próximos passos…"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="ghost" data-close>Cancelar</button>
+          <button type="submit" class="primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div class="toasts" id="toasts"></div>
+
+  <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/animations.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
