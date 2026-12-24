@@ -622,16 +622,6 @@ document.getElementById('refresh-btn').addEventListener('click', async () => {
   } catch (e) { App.toast(e.message, 'error'); }
 });
 
-
-    await loadCtwa();
-    App.toast(`${r.gravados || 0} cliques sincronizados`, 'success');
-  } catch (err) {
-    App.toast(err.message, 'error');
-  } finally {
-    btn.disabled = false;
-  }
-});
-
 document.querySelectorAll('#campaigns-table th[data-sort]').forEach((th) => {
   th.addEventListener('click', () => {
     const key = th.dataset.sort;
