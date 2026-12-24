@@ -143,32 +143,40 @@ def get_hourly_distribution(platform: str, start: date, end: date) -> List[Dict[
     return rows
 
 
+def _with_pct(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    total = sum(float(x.get("cost") or 0.0) for x in items)
+    return [
+        {**x, "pct": round((float(x.get("cost") or 0.0) / total * 100), 1) if total > 0 else 0.0}
+        for x in items
+    ]
+
+
 def get_audience_breakdowns() -> Dict[str, List[Dict[str, Any]]]:
     return {
-        "age": [
+        "age": _with_pct([
             {"label": "25-34", "impressions": 28400, "clicks": 620, "cost": 612.40, "conversions": 38},
             {"label": "35-44", "impressions": 36200, "clicks": 845, "cost": 798.10, "conversions": 57},
             {"label": "45-54", "impressions": 21900, "clicks": 470, "cost": 452.90, "conversions": 31},
             {"label": "55-64", "impressions": 8900, "clicks": 165, "cost": 181.20, "conversions": 9},
-        ],
-        "gender": [
+        ]),
+        "gender": _with_pct([
             {"label": "Masculino", "impressions": 54300, "clicks": 1220, "cost": 1185.0, "conversions": 79},
             {"label": "Feminino", "impressions": 38600, "clicks": 840, "cost": 815.6, "conversions": 53},
             {"label": "Indefinido", "impressions": 2500, "clicks": 40, "cost": 44.0, "conversions": 3},
-        ],
-        "platform": [
+        ]),
+        "platform": _with_pct([
             {"label": "Instagram", "impressions": 58100, "clicks": 1310, "cost": 1230.0, "conversions": 86},
             {"label": "Facebook", "impressions": 34200, "clicks": 740, "cost": 760.0, "conversions": 46},
             {"label": "Audience Network", "impressions": 3100, "clicks": 50, "cost": 54.6, "conversions": 3},
-        ],
-        "device": [
+        ]),
+        "device": _with_pct([
             {"label": "Mobile", "impressions": 76400, "clicks": 1680, "cost": 1590.0, "conversions": 102},
             {"label": "Desktop", "impressions": 19000, "clicks": 420, "cost": 454.6, "conversions": 33},
-        ],
-        "region": [
+        ]),
+        "region": _with_pct([
             {"label": "São Paulo", "impressions": 38200, "clicks": 880, "cost": 810.0, "conversions": 58},
             {"label": "Minas Gerais", "impressions": 24100, "clicks": 540, "cost": 525.0, "conversions": 34},
             {"label": "Goiás", "impressions": 19800, "clicks": 420, "cost": 430.0, "conversions": 26},
             {"label": "Distrito Federal", "impressions": 13300, "clicks": 260, "cost": 279.6, "conversions": 17},
-        ],
+        ]),
     }
